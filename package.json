@@ -1,0 +1,37 @@
+{
+  "name": "mcp-hono-vercel-template",
+  "version": "1.0.0",
+  "description": "Template for building a remote MCP server with Hono, deployed on Vercel",
+  "type": "module",
+  "private": false,
+  "scripts": {
+    "dev": "tsx watch scripts/dev.ts",
+    "check": "tsx scripts/check.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "hono",
+    "vercel",
+    "template",
+    "claude"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.26.0",
+    "hono": "^4.7.11",
+    "mcp-handler": "1.1.0",
+    "zod": "^3.25.11"
+  },
+  "optionalDependencies": {
+    "@supabase/supabase-js": "^2.95.0",
+    "jose": "^6.2.2"
+  },
+  "devDependencies": {
+    "@hono/node-server": "^1.14.0",
+    "@types/node": "^22.15.29",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.3"
+  }
+}

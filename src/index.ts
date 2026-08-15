@@ -1,0 +1,69 @@
+import { Hono } from "hono";
+import { mcpHandler } from "./mcp.js";
+import { toolNames } from "./tools/index.js";
+import { env, authEnabled, databaseEnabled } from "./lib/env.js";
+
+// OPT-IN: delete these two imports and their uses below to strip OAuth entirely.
+import { oauthRoutes } from "./auth/oauth.js";
+import { requireAuth } from "./auth/middleware.js";
+
+/**
+ * The whole server.
+ *
+ * Vercel finds this file by convention — a default-exported Hono app at
+ * `src/index.ts` needs no `api/` folder and no adapter. `vercel.json` sends
+ * every non-static path to it.
+ */
+const app = new Hono();
+
+// ─────────────────────────────────────────
+// OAuth (no-ops unless JWT_SECRET is set)
+// ─────────────────────────────────────────
+app.route("/", oauthRoutes);
+
+// ─────────────────────────────────────────
+// MCP endpoint
+// ─────────────────────────────────────────
+
+// Order matters: the guard must be registered before the handler it protects.
+app.use("/mcp/*", requireAuth);
+app.use("/mcp", requireAuth);
+
+/**
+ * Hand the raw Request to the MCP handler and return its Response untouched.
+ *
+ * `app.all` because the protocol uses POST for calls, GET to open a stream, and
+ * DELETE to end a session. Both `/mcp` and `/mcp/*` are matched because clients
+ * differ on the trailing segment.
+ */
+app.all("/mcp", (c) => mcpHandler(c.req.raw));
+app.all("/mcp/*", (c) => mcpHandler(c.req.raw));
+
+// ─────────────────────────────────────────
+// Landing page
+// ─────────────────────────────────────────
+
+/**
+ * A human-readable manifest at `/`. Not part of the MCP spec, but the fastest
+ * way to confirm a deploy is live and see which optional modules switched on.
+ */
+app.get("/", (c) => {
+  const origin = new URL(c.req.url).origin;
+  return c.json({
+    name: env.serverName,
+    version: env.serverVersion,
+    description: "MCP server built with Hono on Vercel",
+    mcp_endpoint: `${origin}/mcp`,
+    auth: authEnabled() ? "OAuth 2.0 — see /.well-known/oauth-authorization-server" : "none",
+    modules: {
+      oauth: authEnabled(),
+      database: databaseEnabled(),
+    },
+    tools: toolNames(),
+  });
+});
+
+/** Liveness probe for uptime monitors. */
+app.get("/health", (c) => c.json({ status: "ok" }));
+
+export default app;
