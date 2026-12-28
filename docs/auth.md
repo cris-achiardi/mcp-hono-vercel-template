@@ -2,7 +2,7 @@
 
 The OAuth module is **off by default** so a fresh clone runs with no setup. Setting `JWT_SECRET` turns it on — no code change.
 
-Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed.
+Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed. Drop `check:modules` and `check:oauth` from CI too: both use the OAuth endpoints.
 
 ## Turning it on
 
@@ -62,14 +62,14 @@ A `client_id` is not a secret, and `/oauth/authorize` approves any known one wit
 `OAUTH_REDIRECT_URIS` is a comma-separated list, matched exactly. Left blank, it holds only the [callback Claude documents](https://claude.com/docs/connectors/building/authentication) for web, desktop and mobile. Setting it replaces that default, so repeat it if you still need it:
 
 ```bash
-OAUTH_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,http://localhost/callback
+OAUTH_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,http://localhost/callback,http://127.0.0.1/callback
 ```
 
-`http://localhost/callback` is for Claude Code, which listens on a port chosen at run time. For `localhost`, `127.0.0.1` and `[::1]`, list the address without a port and any port matches.
+The last two are for Claude Code, which listens on a port chosen at run time and has used both forms. For `localhost`, `127.0.0.1` and `[::1]`, list the address without a port and any port matches.
 
 ### Upgrading from an earlier version
 
-Earlier versions issued a token from the authorization code without the `client_secret`, to any `redirect_uri`. After you deploy this version, **replace `JWT_SECRET`** so tokens issued before stop working, then reconnect your clients with both the ID and the secret.
+Earlier versions issued a token from the authorization code without the `client_secret`, to any `redirect_uri`. After you deploy this version, **replace `JWT_SECRET`** so tokens issued before stop working, then reconnect your clients with both the ID and the secret. Claude Code only takes a secret when a server is added, so run `claude mcp remove` and add it again.
 
 ### client_credentials — for scripts
 
@@ -186,7 +186,7 @@ curl -i -X POST https://your-app.vercel.app/mcp -d '{}'
 # discovery
 curl -s https://your-app.vercel.app/.well-known/oauth-authorization-server | jq
 
-# every accept and refuse path of both grants, in-process
+# what both grants accept and refuse, in-process
 npm run check:oauth
 
 # token, then a full authenticated handshake

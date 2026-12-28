@@ -119,6 +119,27 @@ const CASES: { name: string; redirectUris?: string; secret?: string; run: () => 
       return refusedToken(await exchange({ client_secret: "wrong" }, code), 401) && (await exchange({}, code)).status === 200;
     },
   },
+  {
+    name: "token: expired code refused",
+    run: async () => {
+      const code = (await authorize()).location!.searchParams.get("code")!;
+      const now = Date.now;
+      Date.now = () => now() + 5 * 60 * 1000 + 1;
+      try {
+        return refusedToken(await exchange({}, code), 400);
+      } finally {
+        Date.now = now;
+      }
+    },
+  },
+  {
+    name: "token: code issued to another client refused",
+    run: async () => {
+      const code = (await authorize()).location!.searchParams.get("code")!;
+      process.env.OAUTH_CLIENT_ID = "second-client";
+      return refusedToken(await exchange({ client_id: "second-client" }, code), 400);
+    },
+  },
   { name: "token: server without OAUTH_CLIENT_SECRET refuses an empty one", secret: "", run: async () => refusedToken(await exchange({ client_secret: "" }), 400) },
   { name: "client_credentials: right secret accepted", run: async () => (await token({ grant_type: "client_credentials", client_id: ID, client_secret: SECRET })).status === 200 },
   { name: "client_credentials: wrong secret refused", run: async () => refusedToken(await token({ grant_type: "client_credentials", client_id: ID, client_secret: "wrong" }), 401) },

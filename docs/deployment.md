@@ -75,7 +75,7 @@ With OAuth on, enter `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET` in the connecto
 claude mcp add --transport http my-server https://your-app.vercel.app/mcp
 ```
 
-With OAuth on, add `http://localhost/callback` to `OAUTH_REDIRECT_URIS` (see [auth.md](./auth.md#where-a-login-may-return-to)) and pass `--client-id <id> --client-secret`; Claude Code prompts for the secret.
+With OAuth on, add `http://localhost/callback` and `http://127.0.0.1/callback` to `OAUTH_REDIRECT_URIS` (see [auth.md](./auth.md#where-a-login-may-return-to)) and pass `--client-id <id> --client-secret`; Claude Code prompts for the secret.
 
 ### Cursor / Windsurf
 
