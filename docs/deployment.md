@@ -47,6 +47,7 @@ Set these in **Project → Settings → Environment Variables**, then redeploy �
 | `JWT_SECRET` | **OAuth off** — `/mcp` is public |
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | No client can authenticate |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | Database tools don't register |
+| `DATABASE_PUBLIC_ACCESS` | Database tools also require `JWT_SECRET`. Set to `true` to serve them without auth |
 | `SUPABASE_SCHEMA` / `SUPABASE_TABLE` | `public` / `items` |
 
 Confirm what actually switched on by fetching `/`:
@@ -55,7 +56,9 @@ Confirm what actually switched on by fetching `/`:
 { "modules": { "oauth": true, "database": false }, "tools": ["echo", "convert-length"] }
 ```
 
-**Use the anon key with row-level security enabled.** A service-role key bypasses RLS entirely — only reach for it on a server no untrusted client can call, and never expose one through a tool that takes model-supplied filters.
+**Use the anon key with row-level security enabled.** A service-role key bypasses RLS entirely, so the template never reads one: `SUPABASE_SERVICE_KEY` is ignored. Don't put a service key in `SUPABASE_ANON_KEY` either — never expose one through a tool that takes model-supplied filters.
+
+**Database tools need auth.** With Supabase configured but `JWT_SECRET` unset, the tools stay off and the server logs a warning. `DATABASE_PUBLIC_ACCESS=true` overrides that: anyone with the URL can then read whatever RLS lets the anon role read. The tools return only the columns listed in `COLUMNS` in `src/tools/database.ts`.
 
 ## Connecting a client
 
@@ -111,7 +114,7 @@ so they follow the domain automatically, with no config to update. If you move a
 |---|---|
 | `404` on every route | `vercel.json` missing, or the entrypoint isn't at a detected path with `export default app` |
 | `406 Not Acceptable` | Client didn't send `Accept: application/json, text/event-stream` |
-| Tool missing from `tools/list` | Not registered in `src/tools/index.ts`, or its feature flag is off — check `/` |
+| Tool missing from `tools/list` | Not registered in `src/tools/index.ts`, or its feature flag is off — check `/`. Database tools also need `JWT_SECRET` |
 | `401` after setting `JWT_SECRET` | Expected. Get a token, or unset the variable and redeploy |
 | Claude shows a bare auth error instead of a login window | The `WWW-Authenticate` header is missing its `resource_metadata` pointer |
 | Env var seems ignored | Redeploy — variables apply at build/deploy time |

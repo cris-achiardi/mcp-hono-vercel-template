@@ -2,7 +2,7 @@
 
 The OAuth module is **off by default** so a fresh clone runs with no setup. Setting `JWT_SECRET` turns it on — no code change.
 
-Don't need it? Delete `src/auth/` and its imports in `src/index.ts`.
+Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed.
 
 ## Turning it on
 
@@ -68,7 +68,9 @@ npm run check -- https://your-app.vercel.app "$TOKEN"
 
 By default the guard **fails open** — no `JWT_SECRET`, no auth. That is what makes the template runnable on clone, and it is the right default for a public read-only server.
 
-It is the wrong default if your server touches anything private: forget the env var in production and you have silently published an open endpoint. Make it fail closed in `src/auth/middleware.ts`:
+The bundled database tools are the exception: without `JWT_SECRET` they don't register at all, unless you set `DATABASE_PUBLIC_ACCESS=true`. Tools you add yourself get no such protection.
+
+Failing open is the wrong default if your server touches anything private: forget the env var in production and you have silently published an open endpoint. Make it fail closed in `src/auth/middleware.ts`:
 
 ```ts
 export const requireAuth: MiddlewareHandler = async (c, next) => {

@@ -23,12 +23,20 @@ export const env = {
     return process.env.JWT_SECRET ?? "";
   },
 
-  /** Database module. Both must be set for the Supabase tools to register. */
+  /** Database module. See `databaseEnabled()` for when the tools register. */
   get supabaseUrl(): string {
     return process.env.SUPABASE_URL ?? "";
   },
+  /**
+   * The anon key only. A service-role key bypasses row-level security, so it is
+   * deliberately not accepted as a fallback.
+   */
   get supabaseKey(): string {
-    return process.env.SUPABASE_ANON_KEY ?? process.env.SUPABASE_SERVICE_KEY ?? "";
+    return process.env.SUPABASE_ANON_KEY ?? "";
+  },
+  /** Explicit opt-in to serve the database tools without auth. Only "true" counts. */
+  get databasePublicAccess(): boolean {
+    return process.env.DATABASE_PUBLIC_ACCESS === "true";
   },
   /** Optional non-public Postgres schema, e.g. "my_app". Blank = "public". */
   get supabaseSchema(): string {
@@ -45,7 +53,16 @@ export function authEnabled(): boolean {
   return env.jwtSecret.length > 0;
 }
 
-/** Database tools register only when Supabase credentials are present. */
-export function databaseEnabled(): boolean {
+/** Supabase credentials are present. Not enough on its own to expose the tools. */
+export function databaseConfigured(): boolean {
   return env.supabaseUrl.length > 0 && env.supabaseKey.length > 0;
+}
+
+/**
+ * Database tools register only when credentials are present AND auth is turned
+ * on, so adding credentials alone never publishes a table. Set
+ * DATABASE_PUBLIC_ACCESS=true to serve them on an open server on purpose.
+ */
+export function databaseEnabled(): boolean {
+  return databaseConfigured() && (authEnabled() || env.databasePublicAccess);
 }
