@@ -11,6 +11,8 @@
  *   npm run check -- https://your-app.vercel.app <token>   # with OAuth on
  */
 
+import { MAX_BODY_BYTES, MAX_TOOL_INPUT_ELEMENTS } from "../src/lib/limits.js";
+
 const baseUrl = (process.argv[2] ?? "http://localhost:3000").replace(/\/$/, "");
 const token = process.argv[3] ?? process.env.MCP_TOKEN ?? "";
 const endpoint = `${baseUrl}/mcp`;
@@ -66,6 +68,46 @@ function parseSse(raw: string) {
   return line ? JSON.parse(line.slice(5).trim()) : null;
 }
 
+/** POST a raw JSON body and return the status with the response text. */
+async function post(body: unknown): Promise<{ status: number; text: string }> {
+  const res = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream",
+      ...(token && { Authorization: `Bearer ${token}` }),
+      ...(sessionId && { "mcp-session-id": sessionId }),
+    },
+    body: JSON.stringify(body),
+  });
+  return { status: res.status, text: await res.text() };
+}
+
+const echoCall = (id: number, args: Record<string, unknown>) => ({
+  jsonrpc: "2.0",
+  id,
+  method: "tools/call",
+  params: { name: "echo", arguments: args },
+});
+
+/** Requests over the limits in src/lib/limits.ts must be refused before a tool runs. */
+async function checkLimits() {
+  const extraKeys = Object.fromEntries(
+    Array.from({ length: MAX_TOOL_INPUT_ELEMENTS + 1 }, (_, i) => [`k${i}`, 0])
+  );
+  const body = await post(echoCall(4, { message: "x".repeat(MAX_BODY_BYTES) }));
+  const batch = await post(Array.from({ length: 101 }, (_, i) => echoCall(i, { message: "x" })));
+  const elements = await post(echoCall(5, { message: "x", ...extraKeys }));
+
+  const results: [string, boolean][] = [
+    ["oversized body → 413", body.status === 413],
+    ["batch of 101 → 400", batch.status === 400],
+    ["too many tool input elements → tool error", elements.text.includes("more than the maximum")],
+  ];
+  for (const [name, pass] of results) console.log(`limits        ${pass ? "✓" : "✗"}  ${name}`);
+  if (results.some(([, pass]) => !pass)) throw new Error("A request over the limits was accepted");
+}
+
 async function main() {
   console.log(`\nChecking ${endpoint}${token ? " (authenticated)" : ""}\n`);
 
@@ -104,6 +146,8 @@ async function main() {
       .map((l: string) => `                 ${l}`)
       .join("\n")
   );
+
+  await checkLimits();
 
   console.log(`\nAll checks passed.\n`);
 }

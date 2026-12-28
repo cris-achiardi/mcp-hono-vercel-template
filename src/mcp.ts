@@ -1,6 +1,8 @@
 import { createMcpHandler } from "mcp-handler";
+import type { McpServerOptions } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { registerTools } from "./tools/index.js";
 import { env } from "./lib/env.js";
+import { MAX_TOOL_INPUT_ELEMENTS } from "./lib/limits.js";
 
 /**
  * Server instructions — a system prompt for your whole server.
@@ -25,6 +27,15 @@ const INSTRUCTIONS = [
 ].join("\n");
 
 /**
+ * Options mcp-handler passes through to `McpServer`. Its own types predate
+ * `maxToolInputElements`, so they are declared here with the SDK's type.
+ */
+const serverOptions: McpServerOptions = {
+  instructions: INSTRUCTIONS,
+  maxToolInputElements: MAX_TOOL_INPUT_ELEMENTS,
+};
+
+/**
  * The MCP handler.
  *
  * `createMcpHandler` builds a stateless Streamable-HTTP endpoint: it takes a
@@ -43,7 +54,7 @@ export const mcpHandler = createMcpHandler(
       name: env.serverName,
       version: env.serverVersion,
     },
-    instructions: INSTRUCTIONS,
+    ...serverOptions,
   },
   {
     // Routes are mounted by Hono at /mcp, so the handler treats paths as

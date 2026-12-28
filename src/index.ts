@@ -1,4 +1,6 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { MAX_BODY_BYTES } from "./lib/limits.js";
 import { mcpHandler } from "./mcp.js";
 import { toolNames } from "./tools/index.js";
 import { env, authEnabled, databaseConfigured, databaseEnabled } from "./lib/env.js";
@@ -36,6 +38,26 @@ app.route("/", oauthRoutes);
 // Order matters: the guard must be registered before the handler it protects.
 app.use("/mcp/*", requireAuth);
 app.use("/mcp", requireAuth);
+
+// Must also come before the handler: mcp-handler reads the whole body into
+// memory before the SDK's own size check runs.
+const limitBody = bodyLimit({
+  maxSize: MAX_BODY_BYTES,
+  onError: (c) =>
+    c.json(
+      {
+        jsonrpc: "2.0",
+        error: { code: -32000, message: `Request body must not exceed ${MAX_BODY_BYTES} bytes` },
+        id: null,
+      },
+      413,
+      // The rest of the body is never read, so the connection cannot be reused:
+      // on Node, the next request sent over it would fail.
+      { Connection: "close" }
+    ),
+});
+app.use("/mcp/*", limitBody);
+app.use("/mcp", limitBody);
 
 /**
  * Hand the raw Request to the MCP handler and return its Response untouched.

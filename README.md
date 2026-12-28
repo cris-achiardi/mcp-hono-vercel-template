@@ -65,6 +65,7 @@ src/
 ├── auth/             ← opt-in: OAuth 2.0 (delete the folder to remove)
 └── lib/
     ├── env.ts        ← config + feature flags
+    ├── limits.ts     ← request-size limits
     └── result.ts     ← ok() / err() helpers
 scripts/
 ├── dev.ts            ← local server (no Vercel login needed)
