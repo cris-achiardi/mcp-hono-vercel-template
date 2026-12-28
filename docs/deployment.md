@@ -46,6 +46,7 @@ Set these in **Project → Settings → Environment Variables**, then redeploy �
 | `MCP_SERVER_VERSION` | Defaults to `1.0.0` |
 | `JWT_SECRET` | **OAuth off** — `/mcp` is public |
 | `OAUTH_CLIENT_ID` / `OAUTH_CLIENT_SECRET` | No client can authenticate |
+| `OAUTH_REDIRECT_URIS` | Only `https://claude.ai/api/mcp/auth_callback` can receive a login |
 | `SUPABASE_URL` / `SUPABASE_ANON_KEY` | Database tools don't register |
 | `DATABASE_PUBLIC_ACCESS` | Database tools also require `JWT_SECRET`. Set to `true` to serve them without auth |
 | `SUPABASE_SCHEMA` / `SUPABASE_TABLE` | `public` / `items` |
@@ -66,13 +67,15 @@ Confirm what actually switched on by fetching `/`:
 
 **Settings → Connectors → Add custom connector**, URL `https://your-app.vercel.app/mcp`.
 
-With OAuth on, Claude runs the authorization-code flow and opens a browser window. With it off, it connects directly.
+With OAuth on, enter `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET` in the connector's OAuth settings. Claude then runs the authorization-code flow and opens a browser window. With it off, it connects directly.
 
 ### Claude Code
 
 ```bash
 claude mcp add --transport http my-server https://your-app.vercel.app/mcp
 ```
+
+With OAuth on, add `http://localhost/callback` to `OAUTH_REDIRECT_URIS` (see [auth.md](./auth.md#where-a-login-may-return-to)) and pass `--client-id <id> --client-secret`; Claude Code prompts for the secret.
 
 ### Cursor / Windsurf
 

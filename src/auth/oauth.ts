@@ -86,6 +86,27 @@ function sweepExpired(): void {
   }
 }
 
+/**
+ * Exact match against the configured list. The one exception is loopback: a
+ * native client picks a free port at run time, so RFC 8252 section 7.3 says to
+ * ignore the port there.
+ */
+function redirectAllowed(uri: string): boolean {
+  if (env.oauthRedirectUris.includes(uri)) return true;
+  if (!URL.canParse(uri)) return false;
+  const url = new URL(uri);
+  if (url.protocol !== "http:" || !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return false;
+  url.port = "";
+  return env.oauthRedirectUris.includes(url.toString());
+}
+
+/** The client, only when it is active and the secret is right. */
+async function authenticateClient(id: string, secret: string): Promise<OAuthClient | null> {
+  const client = await lookupClient(id);
+  if (!client?.active || !client.secret || !timingSafeEqual(client.secret, secret)) return null;
+  return client;
+}
+
 /** base64url(SHA-256(verifier)) — the PKCE "S256" challenge method. */
 async function s256(verifier: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
@@ -134,16 +155,18 @@ oauthRoutes.get("/.well-known/oauth-protected-resource", (c) => {
  * Step 1 — the user's browser lands here.
  *
  * This template AUTO-APPROVES a known client_id: it issues a code and redirects
- * straight back. That is correct for a server whose clients you provision
- * yourself. If you ever open registration up, render a real consent screen here
- * and only issue the code after the user clicks approve.
+ * straight back. A client_id is not a secret, so the code alone must never be
+ * enough: it only goes to a registered redirect_uri, and /oauth/token asks for
+ * the client_secret and the PKCE verifier. That is correct for a server whose
+ * clients you provision yourself. If you ever open registration up, render a
+ * real consent screen here and only issue the code after the user approves.
  */
 oauthRoutes.get("/oauth/authorize", async (c) => {
   const clientId = c.req.query("client_id");
   const redirectUri = c.req.query("redirect_uri");
   const state = c.req.query("state");
   const codeChallenge = c.req.query("code_challenge") ?? "";
-  const method = c.req.query("code_challenge_method") ?? "S256";
+  const method = c.req.query("code_challenge_method");
 
   if (c.req.query("response_type") !== "code") {
     return c.json({ error: "unsupported_response_type" }, 400);
@@ -154,9 +177,17 @@ oauthRoutes.get("/oauth/authorize", async (c) => {
       400
     );
   }
-  if (codeChallenge && method !== "S256") {
+  // Answer here instead of redirecting: an unregistered URI must receive nothing.
+  if (!redirectAllowed(redirectUri)) {
     return c.json(
-      { error: "invalid_request", error_description: "Only S256 PKCE is supported" },
+      { error: "invalid_request", error_description: "redirect_uri is not registered" },
+      400
+    );
+  }
+  // A SHA-256 digest in base64url is always 43 characters.
+  if (method !== "S256" || !/^[\w-]{43}$/.test(codeChallenge)) {
+    return c.json(
+      { error: "invalid_request", error_description: "PKCE with S256 is required" },
       400
     );
   }
@@ -181,10 +212,28 @@ oauthRoutes.get("/oauth/authorize", async (c) => {
   return c.redirect(url.toString());
 });
 
-/** Step 2 — the client exchanges its code (or its secret) for a bearer token. */
+/**
+ * Step 2 — the client exchanges its code for a bearer token, or asks for one
+ * directly with client_credentials. Both need the client_secret.
+ */
 oauthRoutes.post("/oauth/token", async (c) => {
   const body = await c.req.parseBody();
   const grantType = body["grant_type"] as string | undefined;
+  const clientId = body["client_id"] as string | undefined;
+  const clientSecret = body["client_secret"] as string | undefined;
+
+  if (grantType !== "authorization_code" && grantType !== "client_credentials") {
+    return c.json({ error: "unsupported_grant_type" }, 400);
+  }
+  if (!clientId || !clientSecret) {
+    return c.json(
+      { error: "invalid_request", error_description: "client_id and client_secret are required" },
+      400
+    );
+  }
+
+  const client = await authenticateClient(clientId, clientSecret);
+  if (!client) return c.json({ error: "invalid_client" }, 401);
 
   if (grantType === "authorization_code") {
     const code = body["code"] as string | undefined;
@@ -199,7 +248,7 @@ oauthRoutes.post("/oauth/token", async (c) => {
     // Single use: delete on sight, valid or not, so a leaked code cannot be replayed.
     authCodes.delete(code);
 
-    if (!stored || stored.expiresAt < Date.now()) {
+    if (!stored || stored.expiresAt < Date.now() || stored.clientId !== client.id) {
       return c.json(
         { error: "invalid_grant", error_description: "Code is invalid or expired" },
         400
@@ -212,60 +261,21 @@ oauthRoutes.post("/oauth/token", async (c) => {
       );
     }
 
-    // If a challenge was issued, a matching verifier is MANDATORY. Treating a
-    // missing verifier as "skip the check" would let an attacker who stole the
-    // code bypass PKCE entirely by simply omitting the field.
-    if (stored.codeChallenge) {
-      if (!codeVerifier) {
-        return c.json(
-          { error: "invalid_grant", error_description: "code_verifier is required" },
-          400
-        );
-      }
-      if ((await s256(codeVerifier)) !== stored.codeChallenge) {
-        return c.json(
-          { error: "invalid_grant", error_description: "PKCE verification failed" },
-          400
-        );
-      }
-    }
-
-    const client = await lookupClient(stored.clientId);
-    if (!client?.active) {
-      return c.json({ error: "invalid_client", error_description: "Account revoked" }, 401);
-    }
-
-    return c.json({
-      access_token: await mintToken(client.id, client.role),
-      token_type: "Bearer",
-      expires_in: 86400,
-    });
-  }
-
-  if (grantType === "client_credentials") {
-    const clientId = body["client_id"] as string | undefined;
-    const clientSecret = body["client_secret"] as string | undefined;
-
-    if (!clientId || !clientSecret) {
+    // The verifier is MANDATORY. Treating a missing one as "skip the check"
+    // would let whoever stole the code bypass PKCE by omitting the field.
+    if (!codeVerifier || (await s256(codeVerifier)) !== stored.codeChallenge) {
       return c.json(
-        { error: "invalid_request", error_description: "client_id and client_secret are required" },
+        { error: "invalid_grant", error_description: "PKCE verification failed" },
         400
       );
     }
-
-    const client = await lookupClient(clientId);
-    if (!client || !client.active || !timingSafeEqual(client.secret, clientSecret)) {
-      return c.json({ error: "invalid_client" }, 401);
-    }
-
-    return c.json({
-      access_token: await mintToken(client.id, client.role),
-      token_type: "Bearer",
-      expires_in: 86400,
-    });
   }
 
-  return c.json({ error: "unsupported_grant_type" }, 400);
+  return c.json({
+    access_token: await mintToken(client.id, client.role),
+    token_type: "Bearer",
+    expires_in: 86400,
+  });
 });
 
 /**

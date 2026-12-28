@@ -8,6 +8,7 @@
     "dev": "tsx watch scripts/dev.ts",
     "check": "tsx scripts/check.ts",
     "check:modules": "tsx scripts/check-modules.ts",
+    "check:oauth": "tsx scripts/check-oauth.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
