@@ -18,6 +18,7 @@ jobs:
 
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run check:modules
 
       # Boot the server and run a real MCP handshake against it —
       # initialize, tools/list, tools/call. Catches a broken tool

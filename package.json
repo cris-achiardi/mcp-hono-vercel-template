@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "tsx watch scripts/dev.ts",
     "check": "tsx scripts/check.ts",
+    "check:modules": "tsx scripts/check-modules.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [

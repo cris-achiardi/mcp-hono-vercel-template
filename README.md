@@ -71,7 +71,7 @@ scripts/
 └── check.ts          ← real MCP handshake checker
 ```
 
-**Optional modules are off until configured.** Nothing here breaks a fresh clone: OAuth activates when `JWT_SECRET` is set, the database tools register when `SUPABASE_URL` + `SUPABASE_ANON_KEY` are set. Delete what you don't want.
+**Optional modules are off until configured.** Nothing here breaks a fresh clone: OAuth activates when `JWT_SECRET` is set, the database tools register when `SUPABASE_URL` + `SUPABASE_ANON_KEY` are set *and* OAuth is on (or `DATABASE_PUBLIC_ACCESS=true` says you want them public). Delete what you don't want.
 
 ## Add your first tool
 
@@ -132,6 +132,7 @@ Full walkthrough, environment variables, and cost/limit notes: **[docs/deploymen
 |---|---|
 | `npm run dev` | Local server on :3000, hot-reloads on save |
 | `npm run check` | Full MCP handshake against local — or pass a URL and token |
+| `npm run check:modules` | Checks which tools each env configuration exposes — no server needed |
 | `npm run typecheck` | `tsc --noEmit` |
 
 ## License
