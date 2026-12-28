@@ -2,7 +2,7 @@
 
 The OAuth module is **off by default** so a fresh clone runs with no setup. Setting `JWT_SECRET` turns it on — no code change.
 
-Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed.
+Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed. Drop `check:modules` and `check:oauth` from CI too: both use the OAuth endpoints.
 
 ## Turning it on
 
@@ -42,16 +42,34 @@ sequenceDiagram
     S-->>C: authorization_endpoint, token_endpoint, S256
     C->>U: open browser → /oauth/authorize?code_challenge=…
     U->>S: GET /oauth/authorize
-    Note over S: looks up client_id,<br/>stores code + challenge (5 min, single use)
+    Note over S: looks up client_id,<br/>checks redirect_uri against the list,<br/>stores code + challenge (5 min, single use)
     S-->>U: 302 → redirect_uri?code=…&state=…
     U->>C: browser follows redirect
-    C->>S: POST /oauth/token (code + code_verifier)
-    Note over S: SHA-256(verifier) == stored challenge?
+    C->>S: POST /oauth/token (code + code_verifier + client_secret)
+    Note over S: client_secret correct?<br/>SHA-256(verifier) == stored challenge?
     S-->>C: { access_token, expires_in: 86400 }
     C->>S: POST /mcp — Authorization: Bearer …
 ```
 
-PKCE means the authorization code alone is useless. Whoever redeems it must also present the `code_verifier` whose SHA-256 matches the challenge sent at the start.
+A `client_id` is not a secret, and `/oauth/authorize` approves any known one without asking. So the code alone must be useless. Three checks make it so:
+
+- **`redirect_uri` allowlist.** The code is only sent to a registered address.
+- **PKCE, always.** Whoever redeems the code must present the `code_verifier` whose SHA-256 matches the challenge sent at the start.
+- **`client_secret`, always.** Both grants require it.
+
+### Where a login may return to
+
+`OAUTH_REDIRECT_URIS` is a comma-separated list, matched exactly. Left blank, it holds only the [callback Claude documents](https://claude.com/docs/connectors/building/authentication) for web, desktop and mobile. Setting it replaces that default, so repeat it if you still need it:
+
+```bash
+OAUTH_REDIRECT_URIS=https://claude.ai/api/mcp/auth_callback,http://localhost/callback,http://127.0.0.1/callback
+```
+
+The last two are for Claude Code, which listens on a port chosen at run time and has used both forms. For `localhost`, `127.0.0.1` and `[::1]`, list the address without a port and any port matches.
+
+### Upgrading from an earlier version
+
+Earlier versions issued a token from the authorization code without the `client_secret`, to any `redirect_uri`. After you deploy this version, **replace `JWT_SECRET`** so tokens issued before stop working, then reconnect your clients with both the ID and the secret. Claude Code only takes a secret when a server is added, so run `claude mcp remove` and add it again.
 
 ### client_credentials — for scripts
 
@@ -134,8 +152,9 @@ Tools don't receive the Hono context. To scope data per user, read it in `src/in
 Implemented:
 
 - Discovery at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`
-- `authorization_code` with mandatory PKCE-S256 when a challenge is issued
-- `client_credentials` with a constant-time secret comparison
+- `authorization_code` with mandatory PKCE-S256 and `client_secret`
+- `client_credentials`, with the same constant-time secret comparison
+- A `redirect_uri` allowlist
 - Single-use authorization codes, 5-minute expiry, `redirect_uri` match check
 - JWTs that expire (24h), re-validated against the client store on every request
 - `401` with a `WWW-Authenticate` header pointing at the resource metadata, which is what lets a cold client discover the login flow instead of just failing
@@ -166,6 +185,9 @@ curl -i -X POST https://your-app.vercel.app/mcp -d '{}'
 
 # discovery
 curl -s https://your-app.vercel.app/.well-known/oauth-authorization-server | jq
+
+# what both grants accept and refuse, in-process
+npm run check:oauth
 
 # token, then a full authenticated handshake
 npm run check -- https://your-app.vercel.app "$TOKEN"

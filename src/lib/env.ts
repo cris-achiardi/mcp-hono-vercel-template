@@ -23,6 +23,15 @@ export const env = {
     return process.env.JWT_SECRET ?? "";
   },
 
+  /**
+   * Where /oauth/authorize may send a code, comma-separated. Defaults to the
+   * callback that claude.ai documents for web, desktop and mobile.
+   */
+  get oauthRedirectUris(): string[] {
+    const listed = process.env.OAUTH_REDIRECT_URIS || "https://claude.ai/api/mcp/auth_callback";
+    return listed.split(",").map((uri) => uri.trim()).filter(Boolean);
+  },
+
   /** Database module. See `databaseEnabled()` for when the tools register. */
   get supabaseUrl(): string {
     return process.env.SUPABASE_URL ?? "";

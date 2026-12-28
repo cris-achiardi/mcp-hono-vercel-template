@@ -134,6 +134,7 @@ Full walkthrough, environment variables, and cost/limit notes: **[docs/deploymen
 | `npm run dev` | Local server on :3000, hot-reloads on save |
 | `npm run check` | Full MCP handshake against local — or pass a URL and token |
 | `npm run check:modules` | Checks which tools each env configuration exposes — no server needed |
+| `npm run check:oauth` | Checks what the OAuth endpoints accept and refuse — no server needed |
 | `npm run typecheck` | `tsc --noEmit` |
 
 ## License
