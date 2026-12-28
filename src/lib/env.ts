@@ -59,8 +59,8 @@ export function databaseConfigured(): boolean {
 }
 
 /**
- * Database tools register only when credentials are present AND callers are
- * authenticated, so adding credentials alone never publishes a table. Set
+ * Database tools register only when credentials are present AND auth is turned
+ * on, so adding credentials alone never publishes a table. Set
  * DATABASE_PUBLIC_ACCESS=true to serve them on an open server on purpose.
  */
 export function databaseEnabled(): boolean {

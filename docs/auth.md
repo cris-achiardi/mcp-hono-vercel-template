@@ -2,7 +2,7 @@
 
 The OAuth module is **off by default** so a fresh clone runs with no setup. Setting `JWT_SECRET` turns it on — no code change.
 
-Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools treat it as proof that `/mcp` is guarded.
+Don't need it? Delete `src/auth/` and its imports in `src/index.ts`, and leave `JWT_SECRET` unset — the database tools check only that variable, not that a guard is installed.
 
 ## Turning it on
 
