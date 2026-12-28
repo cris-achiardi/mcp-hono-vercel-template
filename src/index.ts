@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { mcpHandler } from "./mcp.js";
 import { toolNames } from "./tools/index.js";
-import { env, authEnabled, databaseEnabled } from "./lib/env.js";
+import { env, authEnabled, databaseConfigured, databaseEnabled } from "./lib/env.js";
 
 // OPT-IN: delete these two imports and their uses below to strip OAuth entirely.
 import { oauthRoutes } from "./auth/oauth.js";
@@ -15,6 +15,14 @@ import { requireAuth } from "./auth/middleware.js";
  * every non-static path to it.
  */
 const app = new Hono();
+
+// Say why the tools are missing, instead of leaving the deployer to guess.
+if (databaseConfigured() && !databaseEnabled()) {
+  console.warn(
+    "Database tools are OFF: Supabase is configured but /mcp has no auth. " +
+      "Set JWT_SECRET, or DATABASE_PUBLIC_ACCESS=true to publish them on purpose."
+  );
+}
 
 // ─────────────────────────────────────────
 // OAuth (no-ops unless JWT_SECRET is set)

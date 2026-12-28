@@ -19,8 +19,9 @@ export function registerTools(server: McpServer): void {
   registerEchoTool(server);
   registerConvertTool(server);
 
-  // Registers only when Supabase env vars are present, so a fresh clone runs
-  // with no configuration and no broken tools in the list.
+  // Registers only when Supabase is configured and /mcp is authenticated (or
+  // public access is explicitly allowed), so a fresh clone runs with no
+  // configuration and credentials alone never expose a table.
   if (databaseEnabled()) {
     registerDatabaseTools(server);
   }

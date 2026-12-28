@@ -33,7 +33,7 @@ flowchart TD
     subgraph optin["Opt-in — off until configured"]
         O["auth/oauth.ts<br/>needs JWT_SECRET"]
         G["auth/middleware.ts"]
-        D["tools/database.ts<br/>needs SUPABASE_*"]
+        D["tools/database.ts<br/>needs SUPABASE_* + auth"]
     end
 
     A --> M
@@ -55,7 +55,9 @@ Optional modules are gated by a **feature flag derived from config**, never by a
 
 ```ts
 export function authEnabled(): boolean { return env.jwtSecret.length > 0; }
-export function databaseEnabled(): boolean { return env.supabaseUrl && env.supabaseKey; }
+export function databaseEnabled(): boolean {
+  return databaseConfigured() && (authEnabled() || env.databasePublicAccess);
+}
 ```
 
 A fresh clone therefore runs with zero setup, and the same code starts enforcing auth the moment you add `JWT_SECRET` in Vercel — no branch, no edit, no separate build.
