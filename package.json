@@ -19,19 +19,24 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.26.0",
-    "hono": "^4.7.11",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "hono": "^4.13.28",
     "mcp-handler": "1.1.0",
-    "zod": "^3.25.11"
+    "zod": "^4.6.7"
   },
   "optionalDependencies": {
     "@supabase/supabase-js": "^2.95.0",
     "jose": "^6.2.2"
   },
   "devDependencies": {
-    "@hono/node-server": "^1.14.0",
+    "@hono/node-server": "^1.19.20",
     "@types/node": "^22.15.29",
     "tsx": "^4.19.0",
     "typescript": "^5.8.3"
+  },
+  "overrides": {
+    "mcp-handler": {
+      "@modelcontextprotocol/sdk": "$@modelcontextprotocol/sdk"
+    }
   }
 }
