@@ -140,7 +140,9 @@ flowchart LR
 
 ## Design decisions worth knowing
 
-**Pinned protocol dependencies.** `mcp-handler` declares an *exact* peer on `@modelcontextprotocol/sdk`, so a caret range on both will eventually resolve to a mismatched pair and fail to install. Both are pinned in `package.json`; upgrade them together.
+**The SDK is a range, `mcp-handler` is pinned.** `mcp-handler` 1.1.0 declares an *exact* peer on `@modelcontextprotocol/sdk` 1.26.0, which has known denial-of-service advisories. The `overrides` entry in `package.json` replaces that peer with the SDK version this template asks for, so SDK fixes arrive through a normal `npm update`. `mcp-handler` 2.x drops this peer but moves to the SDK's 2.x packages, which is a migration rather than a bump. pnpm and Yarn read overrides from their own settings, so copy the entry if you switch.
+
+**Requests are bounded.** `src/lib/limits.ts` caps the body size (`413`) and the number of elements in a tool call's arguments (tool error); the SDK caps a batch at 100 messages (`400`). All three apply before your tool runs. The element cap is off in the SDK unless you set it.
 
 **Errors return `isError: true`.** Returning `ok("Error: not found")` looks like valid data to a model, which will happily reason over the failure. `err()` sets the protocol's error flag so the model knows to recover.
 

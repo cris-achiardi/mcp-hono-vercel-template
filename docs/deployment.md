@@ -91,6 +91,8 @@ claude mcp add --transport http my-server https://your-app.vercel.app/mcp
 | Memory | 1024 MB | up to 3009 MB |
 | Payload | 4.5 MB | 4.5 MB |
 
+The template is stricter than the platform on payloads: `/mcp` refuses bodies over 256 KB. Raise `MAX_BODY_BYTES` in `src/lib/limits.ts` if a tool needs more.
+
 `maxDuration` in `src/mcp.ts` caps a single tool call at 60s. Raising it above your plan's ceiling has no effect — the platform limit wins.
 
 A slow tool is worse than it sounds: the model waits, and a timeout gives it nothing to recover from. If work can exceed ~30s, return a job id immediately and add a second tool to poll for the result.
@@ -110,6 +112,7 @@ so they follow the domain automatically, with no config to update. If you move a
 | Symptom | Cause |
 |---|---|
 | `404` on every route | `vercel.json` missing, or the entrypoint isn't at a detected path with `export default app` |
+| `413` from `/mcp` | Request body over `MAX_BODY_BYTES` in `src/lib/limits.ts` |
 | `406 Not Acceptable` | Client didn't send `Accept: application/json, text/event-stream` |
 | Tool missing from `tools/list` | Not registered in `src/tools/index.ts`, or its feature flag is off — check `/` |
 | `401` after setting `JWT_SECRET` | Expected. Get a token, or unset the variable and redeploy |
